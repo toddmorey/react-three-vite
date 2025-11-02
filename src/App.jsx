@@ -13,7 +13,7 @@ export const App = () => (
     <ambientLight intensity={0.5} />
     <color attach="background" args={["#dfdfdf"]} />
     <spotLight intensity={1} angle={0.2} penumbra={1} position={[30, 30, 30]} castShadow shadow-mapSize={[512, 512]} />
-    <Physics gravity={[0, 2, 0]} iterations={10}>
+    <Physics gravity={[0, 0, 0]} iterations={10}>
       <Clump />
     </Physics>
     <Environment files="/adamsbridge.hdr" />
@@ -29,13 +29,16 @@ function Tile({ position, outlines, texture, args }) {
   const [ref, api] = useBox(() => ({
     args: args || [1.6, 0.9, 0.1],
     mass: 1,
-    angularDamping: 0.1,
-    linearDamping: 0.65,
-    position
+    angularDamping: 1.0,    // Maximum damping to prevent rotation
+    linearDamping: 0.8,     // Higher damping for gentler movement
+    position,
+    rotation: [0, 0, 0]     // Keep tiles facing camera directly
   }))
 
   const startTimeRef = React.useRef(null)
   const [animationStarted, setAnimationStarted] = React.useState(false)
+  const homePosition = React.useRef([...position])  // Store original position as "home"
+  const phaseOffset = React.useRef(Math.random() * Math.PI * 2)  // Random phase for variety
 
   useFrame((state) => {
     // Initialize start time on first frame
@@ -43,24 +46,49 @@ function Tile({ position, outlines, texture, args }) {
       startTimeRef.current = state.clock.elapsedTime
     }
 
-    // Check if 2 seconds have passed
+    // Check if 9 seconds have passed to start gentle floating
     const elapsed = state.clock.elapsedTime - startTimeRef.current
-    if (elapsed >= 2.0 && !animationStarted) {
+    if (elapsed >= 0.9 && !animationStarted) {
       setAnimationStarted(true)
+    }
 
-      // Apply initial scattering force toward camera with randomness
-      const randomX = (Math.random() - 0.5) * 100  // Random X force (-50 to 50)
-      const randomY = (Math.random() - 0.5) * 100  // Random Y force (-50 to 50)
-      const forwardZ = 150 + Math.random() * 100   // Forward force toward camera (150-250)
+    // Once animation starts, apply gentle balloon-like forces
+    if (animationStarted && ref.current) {
+      const time = state.clock.elapsedTime
+      const currentPos = ref.current.position
+      const home = homePosition.current
+      const phase = phaseOffset.current
 
-      api.applyImpulse([randomX, randomY, forwardZ], [0, 0, 0])
+      // Create gentle circular/figure-8 motion around home position
+      const radius = 0.8  // Small radius for gentle movement
+      const speed = 0.3   // Slow speed for peaceful floating
 
-      // Apply random angular impulse for flipping/rotation motion
-      const rotationX = (Math.random() - 0.5) * 20  // Random rotation around X-axis
-      const rotationY = (Math.random() - 0.5) * 20  // Random rotation around Y-axis
-      const rotationZ = (Math.random() - 0.5) * 20  // Random rotation around Z-axis
+      // Calculate target position using sine waves for smooth circular motion
+      const targetX = home[0] + Math.sin(time * speed + phase) * radius
+      const targetY = home[1] + Math.cos(time * speed * 0.7 + phase) * radius * 0.6  // Slightly flattened ellipse
+      const targetZ = home[2] + Math.sin(time * speed * 0.5 + phase) * radius * 0.3  // Gentle depth variation
 
-      api.applyTorqueImpulse([rotationX, rotationY, rotationZ])
+      // Apply gentle restoring forces toward target position
+      const forceStrength = 0.5
+      const forceX = (targetX - currentPos.x) * forceStrength
+      const forceY = (targetY - currentPos.y) * forceStrength
+      const forceZ = (targetZ - currentPos.z) * forceStrength
+
+      api.applyForce([forceX, forceY, forceZ], [0, 0, 0])
+
+      // Add very gentle random "wind" forces for natural variation
+      const windStrength = 0.1
+      const windX = (Math.random() - 0.5) * windStrength
+      const windY = (Math.random() - 0.5) * windStrength * 0.5  // Less vertical wind
+      const windZ = (Math.random() - 0.5) * windStrength * 0.3
+
+      api.applyForce([windX, windY, windZ], [0, 0, 0])
+
+      // Keep tiles facing camera - reset any rotation that might occur
+      api.angularVelocity.set(0, 0, 0)
+      if (ref.current) {
+        ref.current.rotation.set(0, 0, 0)
+      }
     }
   })
 
