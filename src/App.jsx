@@ -25,9 +25,9 @@ export const App = () => (
   </Canvas>
 )
 
-function Tile({ position, outlines, texture }) {
+function Tile({ position, outlines, texture, args }) {
   const [ref, api] = useBox(() => ({
-    args: [1.6, 0.9, 0.1],
+    args: args || [1.6, 0.9, 0.1],
     mass: 1,
     angularDamping: 0.1,
     linearDamping: 0.65,
@@ -43,9 +43,9 @@ function Tile({ position, outlines, texture }) {
       startTimeRef.current = state.clock.elapsedTime
     }
 
-    // Check if 1 second has passed
+    // Check if 2 seconds have passed
     const elapsed = state.clock.elapsedTime - startTimeRef.current
-    if (elapsed >= 1.0 && !animationStarted) {
+    if (elapsed >= 2.0 && !animationStarted) {
       setAnimationStarted(true)
 
       // Apply initial scattering force toward camera with randomness
@@ -65,14 +65,12 @@ function Tile({ position, outlines, texture }) {
   })
 
   return (
-    <RoundedBox
+    <mesh
       ref={ref}
-      args={[1.6, 0.9, 0.1]}
-      radius={0.02}
-      smoothness={8}
       castShadow
       receiveShadow
     >
+      <boxGeometry args={args || [1.6, 0.9, 0.1]} />
       <meshStandardMaterial
         color="white"
         roughness={0}
@@ -80,31 +78,63 @@ function Tile({ position, outlines, texture }) {
         map={texture}
       />
       <Outlines thickness={outlines} />
-    </RoundedBox>
+    </mesh>
   )
 }
 
 function Clump() {
   const { outlines } = useControls({ outlines: { value: 0.0, step: 0.01, min: 0, max: 0.05 } })
-  const texture = useTexture("/cross.jpg")
 
-  // Create array of 4 tiles in 2x2 grid formation
-  const gridPositions = [
-    [-1.2, 0.7, 0],   // Top-left
-    [1.2, 0.7, 0],    // Top-right
-    [-1.2, -0.7, 0],  // Bottom-left
-    [1.2, -0.7, 0]    // Bottom-right
+  // Load both textures and configure them to cover full surface
+  const speakerTexture = useTexture("/images/speaker.png")
+  const waveformTexture = useTexture("/images/audio-waveform.png")
+
+  // Configure textures to cover the full tile surface
+  React.useEffect(() => {
+    if (speakerTexture) {
+      speakerTexture.wrapS = THREE.ClampToEdgeWrapping
+      speakerTexture.wrapT = THREE.ClampToEdgeWrapping
+      speakerTexture.repeat.set(1, 1)
+      speakerTexture.offset.set(0, 0)
+      speakerTexture.flipY = true
+      speakerTexture.needsUpdate = true
+    }
+    if (waveformTexture) {
+      waveformTexture.wrapS = THREE.ClampToEdgeWrapping
+      waveformTexture.wrapT = THREE.ClampToEdgeWrapping
+      waveformTexture.repeat.set(1, 1)
+      waveformTexture.offset.set(0, 0)
+      waveformTexture.flipY = true
+      waveformTexture.needsUpdate = true
+    }
+  }, [speakerTexture, waveformTexture])
+
+  // Create array of 2 tiles positioned to overlap, closer to camera
+  const tiles = [
+    {
+      position: [0.5, 0, 6],      // Waveform tile - back layer, closer to camera
+      texture: waveformTexture,
+      args: [3.2, 1.6, 0.1]       // Larger landscape dimensions for waveform
+    },
+    {
+      position: [-0.8, 0, 7],     // Speaker tile - front layer, overlapping and even closer
+      texture: speakerTexture,
+      args: [1.6, 2.4, 0.1]       // Larger portrait dimensions for speaker
+    }
   ]
 
-  const tiles = gridPositions.map((position, i) => (
-    <Tile
-      key={i}
-      position={position}
-      outlines={outlines}
-      texture={texture}
-    />
-  ))
-
-  return <>{tiles}</>
+  return (
+    <>
+      {tiles.map((tileData, i) => (
+        <Tile
+          key={i}
+          position={tileData.position}
+          outlines={outlines}
+          texture={tileData.texture}
+          args={tileData.args}
+        />
+      ))}
+    </>
+  )
 }
 
