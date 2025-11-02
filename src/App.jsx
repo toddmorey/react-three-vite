@@ -114,12 +114,12 @@ function Clump() {
     {
       position: [0.5, 0, 6],      // Waveform tile - back layer, closer to camera
       texture: waveformTexture,
-      args: [3.2, 1.6, 0.1]       // Larger landscape dimensions for waveform
+      args: [3.2, 4.06, 0.1]      // Correct portrait aspect ratio (657/834 * 3.2) - twice the speaker width
     },
     {
       position: [-0.8, 0, 7],     // Speaker tile - front layer, overlapping and even closer
       texture: speakerTexture,
-      args: [1.6, 2.4, 0.1]       // Larger portrait dimensions for speaker
+      args: [1.6, 2.33, 0.1]      // Correct portrait aspect ratio (443/304 * 1.6)
     }
   ]
 
